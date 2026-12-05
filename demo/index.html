@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Büro-Assistent Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ein ruhiges, fertiges Werkzeug für den Handwerksbetrieb – sachlich, klar, keine Spielerei
+   IDEA: das Büro-Postfach des Betriebs, schon sortiert und vorbereitet, nur noch freigeben
+   PICTURE: die Arbeitsoberfläche selbst – Liste links, vorbereiteter Entwurf rechts
+   COLOUR and TYPE: tiefes Grün als Kopf, Weiß, Lime-Weiß für Erledigtes, Koralle für Dringendes; Inter Tight + Inter
+   LAYOUT: Kopfband mit Wochenzahlen, Reiter, darunter Liste + Detail; unter 760px gestapelt */
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f5,#0f1513);--card:light-dark(#fff,#18201d);--ink:light-dark(#14211d,#e8eeeb);--mute:light-dark(#5b6b65,#9aaba4);--line:light-dark(#e2e7e4,#2a3531);--brand:#00463c;--lime:light-dark(#e6f5c8,#2c3a1c);--limeInk:light-dark(#2d4a0e,#d4ecac);--coral:#ff6f59;--coralBg:light-dark(#ffe6e1,#3b1f1a);--blueBg:light-dark(#e3eefb,#1a2737);--blueInk:light-dark(#1c4c86,#a9c8f0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600}
+button:focus-visible,textarea:focus-visible,input:focus-visible,.item:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;white-space:nowrap}
+.p-urg{background:var(--coralBg);color:light-dark(#a52a17,#ffb4a7)}.p-ok{background:var(--lime);color:var(--limeInk)}.p-info{background:var(--blueBg);color:var(--blueInk)}.p-mute{background:light-dark(#eef1ef,#232d29);color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--brand);color:#fff;padding:20px max(4vw,16px) 0}
+.row1{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(26px,4vw,38px)}
+.who{color:#cfe3dc;font-size:15px;margin-top:4px}
+.demo{font-size:13px;background:#ffffff22;padding:3px 10px;border-radius:99px;color:#e6f5c8}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#ffffff26;margin-top:20px;border-radius:12px 12px 0 0;overflow:hidden}
+.stat{background:var(--brand);padding:14px 16px}
+.stat b{display:block;font:700 clamp(24px,3.5vw,34px)/1 "Inter Tight",sans-serif}
+.stat span{font-size:14px;color:#cfe3dc}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding:0 max(4vw,16px);background:var(--card);border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mute);flex:none}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--coral)}
+.tabs i{font-style:normal;font-size:12px;background:var(--coral);color:#fff;border-radius:99px;padding:0 7px;margin-left:6px}
+</style>
+<header class="top">
+  <div class="row1">
+    <div><h1>Guten Morgen, Herr Muster</h1><div class="who">Muster Haustechnik GmbH · Sanitär, Heizung, Klima · 8 Mitarbeiter</div></div>
+    <span class="demo">Demo mit Beispieldaten</span>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="sReady">0</b><span>Vorgänge vorbereitet</span></div>
+    <div class="stat"><b id="sOpen">0</b><span>warten auf Ihre Freigabe</span></div>
+    <div class="stat"><b id="sSaved">0 Std</b><span>Büroarbeit diese Woche gespart</span></div>
+  </div>
+</header>
+<nav class="tabs" role="tablist" id="tabs"></nav>
+
+<style>
+main{padding:20px max(4vw,16px) 40px;max-width:1240px;margin:0 auto}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;align-items:start}
+.list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:14px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+.item:last-child{border-bottom:0}
+.item[aria-current=true]{background:light-dark(#f0f6f3,#1f2a26);box-shadow:inset 4px 0 var(--brand)}
+.item .t{font-weight:600}.item .m{font-size:14px;color:var(--mute);grid-column:1/-1}
+.done{opacity:.55}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.panel h2{font-size:24px;margin-bottom:6px}
+.lbl{font-size:13px;font-weight:600;color:var(--mute);margin:18px 0 6px}
+.orig{background:var(--bg);border-radius:10px;padding:12px 14px;font-size:15px;white-space:pre-line}
+.ai{border-left:4px solid var(--brand);padding:2px 0 2px 14px}
+textarea{width:100%;min-height:170px;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);font-size:16px;resize:vertical}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.note{font-size:14px;color:var(--mute);margin-top:10px}
+.ok{background:var(--lime);color:var(--limeInk);border-radius:10px;padding:12px 14px;margin-top:14px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:13px;color:var(--mute);text-align:left;font-weight:600;padding:8px 6px;border-bottom:1px solid var(--line)}
+td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.n{text-align:right;white-space:nowrap}
+td input[type=number]{width:70px;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:4px 6px;background:var(--bg);text-align:right;font-size:16px}
+.sum td{border:0;padding:4px 6px}.sum .big{font:700 22px "Inter Tight",sans-serif}
+.chk{width:22px;height:22px;accent-color:var(--brand)}
+.gen{animation:in .35s ease both}@keyframes in{from{opacity:0;transform:translateY(6px)}}
+@media(max-width:760px){.split{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:minmax(0,1fr)}.stat{display:flex;gap:12px;align-items:baseline}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<main id="view" aria-live="polite"></main>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+
+const inbox=[
+ {id:1,src:'Telefon-Notiz',who:'Fam. Kern, Lenzkirch',cat:'Notfall',cls:'p-urg',when:'07:12',
+  orig:'Heizung seit heute Nacht aus, Fehlercode F28 am Display. Zwei kleine Kinder im Haus. Bitte dringend Rückruf.',
+  sum:'Heizungsausfall, Gas-Brennwertgerät, Fehler F28 (Zündung). Kinder im Haus → heute einplanen. Kunde seit 2019, Wartungsvertrag vorhanden.',
+  draft:'Guten Morgen Frau Kern,\n\nwir haben Ihre Nachricht erhalten. Unser Monteur Herr Brandt kommt heute zwischen 10 und 12 Uhr vorbei.\n\nBis dahin: Bitte prüfen Sie, ob der Gashahn offen ist, und drücken Sie einmal die Reset-Taste am Gerät.\n\nViele Grüße\nMuster Haustechnik',min:12},
+ {id:2,src:'Kontaktformular',who:'Thomas Reich, Titisee-Neustadt',cat:'Angebot',cls:'p-info',when:'gestern',
+  orig:'Wir wollen unser Bad im OG renovieren, ca. 8 m², Badewanne raus, bodengleiche Dusche rein. Wann könnten Sie sich das anschauen?',
+  sum:'Badsanierung OG, ca. 8 m², Wanne → bodengleiche Dusche. Neukunde. Nächster Schritt: Besichtigungstermin.',
+  draft:'Guten Tag Herr Reich,\n\nvielen Dank für Ihre Anfrage. Gerne schauen wir uns Ihr Bad an. Passt Ihnen Donnerstag, 11.12., um 16 Uhr oder Montag, 15.12., um 8 Uhr?\n\nBitte schicken Sie uns vorab zwei, drei Fotos vom Bad, dann können wir uns besser vorbereiten.\n\nViele Grüße\nMuster Haustechnik',min:15},
+ {id:3,src:'WhatsApp',who:'Hausverwaltung Feldbergblick',cat:'Wartung',cls:'p-ok',when:'gestern',
+  orig:'Hallo, wann kommt dieses Jahr die Wartung für die Pelletanlage Am Kurpark 4? Letztes Mal war im Januar.',
+  sum:'Jährliche Wartung Pelletanlage Am Kurpark 4, letzte Wartung 01/2026. Wartungsvertrag vorhanden → Termin im Januar vorschlagen.',
+  draft:'Guten Tag,\n\ndie Wartung der Pelletanlage Am Kurpark 4 planen wir für die Woche ab 12.01.2027. Passt Ihnen Dienstag, 13.01., ab 8 Uhr?\n\nViele Grüße\nMuster Haustechnik',min:8},
+ {id:4,src:'E-Mail',who:'Großhandel Südbaden',cat:'Rechnung',cls:'p-mute',when:'Mo',
+  orig:'Anbei Rechnung 2026-11873 über 3.418,20 € für Lieferung Wärmepumpe Baustelle Reich.',
+  sum:'Eingangsrechnung Großhandel 3.418,20 €, passt zum Auftrag Wärmepumpe Baustelle Reich. Fällig 19.12. Zur Buchhaltung weitergeleitet.',
+  draft:'Keine Antwort nötig. Rechnung ist abgelegt und für die Überweisung am 17.12. vorgemerkt.',min:6},
+ {id:5,src:'E-Mail',who:'Petra Engler, Schluchsee',cat:'Angebot',cls:'p-info',when:'Mo',
+  orig:'Was würde es kosten, unsere alte Ölheizung gegen eine Wärmepumpe zu tauschen? Gibt es dafür Förderung?',
+  sum:'Heizungstausch Öl → Wärmepumpe, fragt nach Förderung. Hinweis: Antrag muss vor Auftragsbeginn gestellt werden. Nächster Schritt: Vor-Ort-Termin.',
+  draft:'Guten Tag Frau Engler,\n\nein Wechsel zur Wärmepumpe wird über die KfW-Heizungsförderung bezuschusst. Wichtig: Der Antrag muss vor dem Auftrag gestellt werden – das bereiten wir für Sie vor.\n\nFür ein Angebot schauen wir uns Ihr Haus an. Passt Ihnen Freitag, 12.12., um 14 Uhr?\n\nViele Grüße\nMuster Haustechnik',min:20}
+];
+const quote=[
+ ['Demontage Badewanne inkl. Entsorgung',1,'psch',380],
+ ['Bodengleiche Dusche 120 cm: Rinne, Gefälle, Abdichtung',1,'Stk',690],
+ ['Unterputz-Thermostat Dusche',1,'Stk',540],
+ ['Glas-Duschwand 120 × 200 cm',1,'Stk',980],
+ ['Wand-WC spülrandlos inkl. Vorwandelement',1,'Stk',860],
+ ['Monteurstunden Sanitär',24,'Std',68]
+];
+const maint=[
+ {k:'Fam. Berger',o:'Hinterzarten',a:'Gas-Brennwert',d:'12/2025'},
+ {k:'Pension Seeblick',o:'Schluchsee',a:'Pelletkessel',d:'11/2025'},
+ {k:'Hausverwaltung Feldbergblick',o:'Feldberg',a:'Pelletanlage',d:'01/2026'},
+ {k:'Dr. Albrecht',o:'Titisee-Neustadt',a:'Wärmepumpe',d:'12/2025'},
+ {k:'Bäckerei Hug',o:'Lenzkirch',a:'Öl-Brennwert',d:'10/2025'},
+ {k:'Fam. Wehrle',o:'Löffingen',a:'Gas-Brennwert',d:'01/2026'}
+];
+const bills=[
+ {k:'Fam. Kunz',nr:'R-2026-0412',b:1840.5,t:38,s:1},
+ {k:'Ferienwohnung Tannenhof',nr:'R-2026-0398',b:612,t:52,s:2},
+ {k:'Thomas Maier',nr:'R-2026-0431',b:289.9,t:16,s:0}
+];
+
+let anim=false,tab='in',sel=1,doneIds=new Set(),quoteOn=false,sentM=new Set(),dunned=new Set();
+const tabsDef=[['in','Posteingang'],['qu','Angebote'],['wa','Wartung'],['re','Rechnungen']];
+
+function stats(){
+ const open=inbox.filter(x=>!doneIds.has(x.id)).length+(quoteOn?1:0);
+ const ready=inbox.length+(quoteOn?1:0)+maint.length+bills.length;
+ const min=inbox.reduce((a,x)=>a+x.min,0)+(quoteOn?45:0)+maint.length*6+bills.length*8+180;
+ document.getElementById('sReady').textContent=ready;
+ document.getElementById('sOpen').textContent=open;
+ document.getElementById('sSaved').textContent=(min/60).toLocaleString('de-DE',{maximumFractionDigits:1})+' Std';
+ const openIn=inbox.filter(x=>!doneIds.has(x.id)).length;
+ document.getElementById('tabs').innerHTML=tabsDef.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${k===tab}">${l}${k==='in'&&openIn?`<i>${openIn}</i>`:''}</button>`).join('');
+}
+
+function vIn(){
+ const x=inbox.find(i=>i.id===sel);
+ const list=inbox.map(i=>`<div class="item ${doneIds.has(i.id)?'done':''}" tabindex="0" data-id="${i.id}" aria-current="${i.id===sel}">
+  <span class="t">${esc(i.who)}</span><span class="pill ${i.cls}">${esc(i.cat)}</span>
+  <span class="m">${esc(i.src)} · ${esc(i.when)} · ${doneIds.has(i.id)?'freigegeben':'Entwurf bereit'}</span></div>`).join('');
+ const panel=`<section class="panel"><span class="pill ${x.cls}">${esc(x.cat)}</span>
+  <h2 style="margin-top:10px">${esc(x.who)}</h2><div class="note" style="margin:0">${esc(x.src)} · ${esc(x.when)}</div>
+  <div class="lbl">Eingegangen</div><div class="orig">${esc(x.orig)}</div>
+  <div class="lbl">Vorbereitet vom Büro-Assistenten</div><div class="ai">${esc(x.sum)}</div>
+  <div class="lbl">Antwortentwurf – Sie können alles ändern</div><textarea id="draft">${esc(x.draft)}</textarea>
+  ${doneIds.has(x.id)?'<div class="ok">Freigegeben. In der echten Version geht die Antwort jetzt raus.</div>':
+  `<div class="acts"><button class="primary" id="approve">Freigeben</button><button id="later">Später</button></div>`}
+  <div class="note">Nichts verlässt den Betrieb ohne Ihre Freigabe.</div></section>`;
+ return `<div class="split"><div class="list" role="list">${list}</div>${panel}</div>`;
+}
+
+function vQu(){
+ const note='Bad Reich, OG, ca. 8 m². Wanne raus, bodengleiche Dusche 120 breit mit Rinne, UP-Thermostat, Glaswand. WC tauschen auf Wand-WC. Fliesen macht Kunde selbst. Ca. 3 Tage mit 1 Monteur.';
+ let tbl='';
+ if(quoteOn){
+  const rows=quote.map((r,i)=>`<tr class="${anim?'gen':''}" style="animation-delay:${i*80}ms"><td data-l="Leistung">${esc(r[0])}</td>
+   <td class="n" data-l="Menge"><input type="number" min="0" step="1" value="${r[1]}" data-q="${i}" aria-label="Menge ${esc(r[0])}"> ${esc(r[2])}</td>
+   <td class="n" data-l="Einzelpreis">${eur(r[3])}</td><td class="n" data-l="Gesamt">${eur(r[1]*r[3])}</td></tr>`).join('');
+  const net=quote.reduce((a,r)=>a+r[1]*r[3],0);
+  tbl=`<div class="lbl">Angebotsentwurf – Mengen anpassen, Summen rechnen mit</div>
+  <table class="stack"><thead><tr><th>Leistung</th><th class="n">Menge</th><th class="n">Einzelpreis</th><th class="n">Gesamt</th></tr></thead><tbody>${rows}</tbody></table>
+  <table class="sum" style="margin-top:8px"><tr><td>Netto</td><td class="n">${eur(net)}</td></tr><tr><td>19 % MwSt.</td><td class="n">${eur(net*.19)}</td></tr><tr><td><b>Gesamt</b></td><td class="n big">${eur(net*1.19)}</td></tr></table>
+  <div class="acts"><button class="primary" id="qok">Zur Freigabe in Ihre Software</button></div>
+  <div class="note">Preise aus Ihrer eigenen Preisliste. Hier: Beispielpreise.</div>`;
+ }
+ return `<div class="split"><section class="panel"><h2>Notiz von der Baustelle</h2>
+  <div class="note">So, wie Sie es nach dem Termin ins Handy sprechen oder tippen.</div>
+  <textarea id="note" style="margin-top:12px">${esc(note)}</textarea>
+  <div class="acts"><button class="primary" id="mkq">${quoteOn?'Neu vorbereiten':'Angebot vorbereiten'}</button></div></section>
+  <section class="panel"><h2>Angebot Bad Reich</h2>${tbl||'<div class="note">Noch leer. Drücken Sie „Angebot vorbereiten“.</div>'}</section></div>`;
+}
+
+function vWa(){
+ const rows=maint.map((m,i)=>`<tr><td data-l="Auswahl"><input type="checkbox" class="chk" data-m="${i}" ${sentM.has(i)?'disabled':'checked'} aria-label="${esc(m.k)} auswählen"></td>
+  <td data-l="Kunde"><b>${esc(m.k)}</b></td><td data-l="Ort">${esc(m.o)}</td><td data-l="Anlage">${esc(m.a)}</td>
+  <td data-l="Letzte Wartung">${esc(m.d)}</td><td data-l="Status">${sentM.has(i)?'<span class="pill p-ok">Erinnerung vorbereitet</span>':'<span class="pill p-urg">fällig</span>'}</td></tr>`).join('');
+ return `<section class="panel"><h2>6 Wartungen werden fällig</h2>
+  <div class="note" style="margin:0 0 12px">Jede vergessene Wartung ist verlorener Umsatz. Der Assistent erinnert Ihre Kunden und schlägt Termine vor.</div>
+  <table class="stack"><thead><tr><th></th><th>Kunde</th><th>Ort</th><th>Anlage</th><th>Letzte Wartung</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>
+  <div class="acts"><button class="primary" id="msend">Erinnerungen vorbereiten</button></div>
+  <div class="lbl">So sieht eine Erinnerung aus</div>
+  <div class="orig">Guten Tag Familie Berger,\n\nIhre Gas-Brennwertheizung ist wieder zur jährlichen Wartung fällig. Passt Ihnen Mittwoch, 14.01., zwischen 8 und 10 Uhr? Antworten Sie einfach mit Ja oder einem Wunschtermin.\n\nViele Grüße\nMuster Haustechnik</div></section>`;
+}
+
+function vRe(){
+ const total=bills.reduce((a,b)=>a+b.b,0);
+ const rows=bills.map((b,i)=>`<tr><td data-l="Kunde"><b>${esc(b.k)}</b></td><td data-l="Rechnung">${esc(b.nr)}</td>
+  <td class="n" data-l="Betrag">${eur(b.b)}</td><td class="n" data-l="Überfällig">${b.t} Tage</td>
+  <td data-l="Vorschlag">${dunned.has(i)?'<span class="pill p-ok">Mahnung bereit</span>':`<button data-d="${i}">${b.s===0?'Freundliche Erinnerung':b.s+1+'. Mahnung'}</button>`}</td></tr>`).join('');
+ return `<section class="panel"><h2>${eur(total)} sind überfällig</h2>
+  <div class="note" style="margin:0 0 12px">Der Assistent gleicht Zahlungseingänge ab und bereitet die passende Mahnstufe vor.</div>
+  <table class="stack"><thead><tr><th>Kunde</th><th>Rechnung</th><th class="n">Betrag</th><th class="n">Überfällig</th><th>Vorschlag</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+}
+
+function render(){
+ stats();
+ document.getElementById('view').innerHTML={in:vIn,qu:vQu,wa:vWa,re:vRe}[tab]();
+}
+
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;render();return}
+ const it=e.target.closest('.item');if(it){sel=+it.dataset.id;render();return}
+ if(e.target.id==='approve'){doneIds.add(sel);const nx=inbox.find(i=>!doneIds.has(i.id));if(nx)sel=nx.id;render();return}
+ if(e.target.id==='later'){const i=inbox.findIndex(x=>x.id===sel);sel=inbox[(i+1)%inbox.length].id;render();return}
+ if(e.target.id==='mkq'){quoteOn=true;anim=true;render();anim=false;return}
+ if(e.target.id==='qok'){e.target.outerHTML='<div class="ok">Angebot liegt zur Freigabe in Ihrer Handwerkersoftware.</div>';return}
+ if(e.target.id==='msend'){document.querySelectorAll('[data-m]:checked').forEach(c=>sentM.add(+c.dataset.m));render();return}
+ if(e.target.dataset.d!==undefined){dunned.add(+e.target.dataset.d);render();return}
+});
+document.addEventListener('keydown',e=>{const it=e.target.closest&&e.target.closest('.item');if(it&&(e.key==='Enter'||e.key===' ')){e.preventDefault();sel=+it.dataset.id;render()}});
+document.addEventListener('input',e=>{
+ if(e.target.dataset.q!==undefined){quote[+e.target.dataset.q][1]=Math.max(0,+e.target.value||0);const q=e.target.dataset.q;render();const n=document.querySelector(`[data-q="${q}"]`);if(n){n.focus()}}
+ if(e.target.id==='draft'){const x=inbox.find(i=>i.id===sel);x.draft=e.target.value}
+});
+render();
+}
+</script>
+</body>
+</html>
