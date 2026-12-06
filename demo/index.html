@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Büro-Assistent Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Intent: SHK-Chef, abends oder zwischen zwei Baustellen, Handy in der Hand. Er will den Stapel abarbeiten: lesen, freigeben, fertig.
+   Welt: Auftragszettel, Laufzettel, Kupferrohr, verzinkter Stahl, rote/blaue Warm-Kalt-Markierung, Stempel.
+   Signatur: jeder Vorgang ist ein Laufzettel mit Vorgangsnummer; Freigeben setzt einen Stempel.
+   Tiefe: Zettel liegen mit leisem Schatten auf verzinktem Grau; sonst nur zarte Linien.
+   Typo: IBM Plex Sans, Nummern in Plex Mono; Skala 1.25 ab 15px; Dichte: Werkbank, 8er Raster. */
+:root{color-scheme:light dark;
+--steel:light-dark(#e9ecee,#121618);--slip:light-dark(#ffffff,#1b2124);--slipLift:light-dark(#fbfcfc,#20272b);--well:light-dark(#f3f5f6,#151a1d);
+--ink:light-dark(#1b2327,#e6eaec);--ink2:light-dark(#4a565c,#b3bec3);--ink3:light-dark(#7b878d,#7f8b91);
+--edge:light-dark(rgba(27,35,39,.1),rgba(255,255,255,.08));--edgeStrong:light-dark(rgba(27,35,39,.18),rgba(255,255,255,.16));
+--copper:light-dark(#b25a24,#e08a52);--copperWash:light-dark(#fbeee5,#33231a);
+--warm:light-dark(#c3362b,#f07a6f);--warmWash:light-dark(#fdecea,#3a1d1b);--cold:light-dark(#2a62a8,#82aee6);--coldWash:light-dark(#e9f1fb,#192637);
+--done:light-dark(#3c7a3a,#8cc58a);--doneWash:light-dark(#ecf5ea,#1b2a1b);
+--lift:0 0 0 1px light-dark(rgba(27,35,39,.07),rgba(255,255,255,.08)),0 1px 2px light-dark(rgba(27,35,39,.06),transparent),0 4px 10px -4px light-dark(rgba(27,35,39,.08),transparent)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--steel);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{margin:0;letter-spacing:-.01em;text-wrap:balance}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:8px;border:0;padding:0 16px;font-weight:600;transition:transform .12s cubic-bezier(.23,1,.32,1),background-color .15s}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--copper);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px max(3vw,16px);border-bottom:1px solid var(--edge)}
+.firm{font-weight:700;font-size:15px}.firm span{font-weight:400;color:var(--ink3)}
+.demo{margin-left:auto;font-size:12px;color:var(--ink3);border:1px dashed var(--edgeStrong);border-radius:6px;padding:2px 8px}
+.day{padding:24px max(3vw,16px) 8px;max-width:1240px;margin:0 auto}
+.day h1{font-size:28px;font-weight:600;line-height:1.15}
+.day p{margin:6px 0 0;color:var(--ink2);font-size:16px;text-wrap:pretty}
+.day b{color:var(--ink);font-variant-numeric:tabular-nums}
+</style>
+<header class="bar"><div class="firm">Muster Haustechnik GmbH <span>· Büro-Assistent</span></div><div class="demo">Demo · Beispieldaten</div></header>
+<section class="day"><h1 id="head">Guten Tag, Herr Muster.</h1><p id="line"></p></section>
+
+<style>
+.desk{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:24px;padding:16px max(3vw,16px) 48px;max-width:1240px;margin:0 auto;align-items:start}
+.pile h2{font-size:12px;font-weight:600;color:var(--ink3);margin:16px 4px 8px}
+.pile h2:first-child{margin-top:0}
+.tick{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:0 12px;width:100%;text-align:left;background:var(--slip);box-shadow:var(--lift);border-radius:8px;padding:12px 12px 12px 0;margin-bottom:8px;font-weight:400;min-height:0}
+.tick::before{content:"";grid-row:1/3;border-radius:0 3px 3px 0;background:var(--k,var(--ink3))}
+.tick .who{font-weight:600;line-height:1.3}.tick .what{grid-column:2/-1;color:var(--ink2);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tick .no{color:var(--ink3);align-self:start}
+.tick[aria-current=true]{background:var(--slipLift);box-shadow:var(--lift),0 0 0 2px var(--copper)}
+.tick.isdone{opacity:.6}.tick.isdone .who{text-decoration:line-through;text-decoration-color:var(--ink3)}
+.k-warm{--k:var(--warm);--kw:var(--warmWash)}.k-cold{--k:var(--cold);--kw:var(--coldWash)}.k-copper{--k:var(--copper);--kw:var(--copperWash)}.k-done{--k:var(--done);--kw:var(--doneWash)}
+.empty{color:var(--ink3);font-size:14px;padding:8px 4px}
+@media(max-width:820px){.desk{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="desk"><nav class="pile" id="pile" aria-label="Vorgänge"></nav><article id="slip"></article></main>
+
+<style>
+.paper{position:relative;background:var(--slip);box-shadow:var(--lift);border-radius:12px;padding:24px;overflow:hidden}
+.paper::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--k,var(--ink3))}
+.meta{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--ink3);font-size:13px;align-items:center}
+.tag{font-size:12px;font-weight:600;color:var(--k);background:var(--kw);border-radius:4px;padding:1px 8px}
+.paper h2{font-size:22px;font-weight:600;margin:8px 0 2px}
+.sec{margin-top:24px}.sec h3{font-size:12px;font-weight:600;color:var(--ink3);margin-bottom:8px}
+.quote{background:var(--well);border-radius:8px;padding:12px 16px;color:var(--ink2);white-space:pre-line;text-wrap:pretty}
+.did{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.did li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;color:var(--ink2)}
+.did li::before{content:"✓";color:var(--done);font-weight:700}
+textarea{width:100%;min-height:190px;border:1px solid var(--edge);border-radius:8px;padding:12px 14px;background:var(--well);font-size:16px;line-height:1.55;resize:vertical}
+textarea:focus{border-color:var(--edgeStrong)}
+.foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px;padding-top:16px;border-top:1px dashed var(--edgeStrong)}
+.go{background:var(--copper);color:#fff;min-width:160px}
+.go:hover{filter:brightness(1.06)}
+.ghost{background:transparent;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--edgeStrong)}
+.hint{font-size:13px;color:var(--ink3);margin-left:auto}
+.stamp{position:absolute;right:28px;top:72px;transform:rotate(-8deg);border:3px solid var(--done);color:var(--done);background:var(--slip);border-radius:8px;padding:6px 14px;text-align:center;font-weight:700;letter-spacing:.06em;font-size:18px;line-height:1.1;opacity:.9;animation:stamp .26s cubic-bezier(.23,1,.32,1) both;pointer-events:none}
+.stamp small{display:block;font:500 11px "IBM Plex Mono",monospace;letter-spacing:.04em}
+@keyframes stamp{from{opacity:0;transform:rotate(-8deg) scale(1.25)}}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{font-size:12px;font-weight:600;color:var(--ink3);text-align:left;padding:6px 8px;border-bottom:1px solid var(--edge)}
+td{padding:8px;border-bottom:1px solid var(--edge);vertical-align:top}
+.n{text-align:right;white-space:nowrap}
+td input{width:64px;min-height:36px;border:1px solid var(--edge);border-radius:6px;background:var(--well);text-align:right;padding:4px 6px;font-size:16px}
+.total td{border:0;padding:4px 8px;color:var(--ink2)}.total .big{font-size:22px;font-weight:700;color:var(--ink)}
+@media(max-width:600px){.paper{padding:20px 16px}.stamp{top:56px;right:16px;font-size:15px}.hint{margin-left:0}
+.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--edge)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--ink3)}}
+</style>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+const mins=m=>m>=60?`${Math.floor(m/60)} Std${m%60?' '+m%60+' Min':''}`:`${m} Min`;
+
+const V=[
+ {id:'V-1205-014',k:'warm',type:'Notfall',who:'Fam. Kern, Lenzkirch',ch:'Anruf 07:12, Mailbox',min:12,
+  orig:'Heizung seit heute Nacht aus, am Display steht F28. Zwei kleine Kinder im Haus. Bitte dringend zurückrufen.',
+  did:['Fehler F28 = Zündung, Gas-Brennwertgerät','Kunde seit 2019, Wartungsvertrag vorhanden','Herr Brandt hat heute 10–12 Uhr frei'],
+  draft:'Guten Morgen Frau Kern,\n\nHerr Brandt kommt heute zwischen 10 und 12 Uhr zu Ihnen.\n\nBis dahin: Bitte prüfen Sie, ob der Gashahn offen ist, und drücken Sie einmal die Reset-Taste am Gerät.\n\nViele Grüße\nMuster Haustechnik'},
+ {id:'V-1205-015',k:'copper',type:'Angebot',who:'Thomas Reich, Titisee-Neustadt',ch:'Ihre Sprachnotiz von der Besichtigung',min:45,quote:true,
+  orig:'Bad Reich, OG, ca. 8 m². Wanne raus, bodengleiche Dusche 120 mit Rinne, UP-Thermostat, Glaswand. WC auf Wand-WC tauschen. Fliesen macht der Kunde. Ca. 3 Tage, 1 Monteur.',
+  did:['Positionen aus Ihrer Preisliste gezogen','Arbeitszeit aus 3 Tagen × 8 Std berechnet','Fliesenarbeiten ausgenommen, wie notiert']},
+ {id:'V-1205-016',k:'cold',type:'Anfrage',who:'Petra Engler, Schluchsee',ch:'E-Mail, gestern 19:40',min:20,
+  orig:'Was würde es kosten, unsere alte Ölheizung gegen eine Wärmepumpe zu tauschen? Gibt es dafür Förderung?',
+  did:['Neukundin, Einfamilienhaus','Förderung möglich: Antrag muss vor Auftrag gestellt werden','Freie Besichtigungstermine geprüft'],
+  draft:'Guten Tag Frau Engler,\n\nder Tausch zur Wärmepumpe wird über die KfW-Heizungsförderung bezuschusst. Wichtig: Der Antrag muss vor dem Auftrag gestellt werden – das bereiten wir mit Ihnen vor.\n\nFür ein Angebot schauen wir uns Ihr Haus an. Passt Ihnen Freitag, 12.12., um 14 Uhr?\n\nViele Grüße\nMuster Haustechnik'},
+ {id:'V-1205-017',k:'cold',type:'Wartung',who:'6 Wartungskunden',ch:'aus Ihrer Kundenliste',min:36,
+  orig:'Fällig im Januar: Fam. Berger (Hinterzarten), Pension Seeblick (Schluchsee), HV Feldbergblick (Feldberg), Dr. Albrecht (Titisee-Neustadt), Bäckerei Hug (Lenzkirch), Fam. Wehrle (Löffingen).',
+  did:['6 Verträge mit fälliger Wartung gefunden','Termine nach Ort gebündelt: 2 Touren','Je Kunde eine Erinnerung mit Terminvorschlag'],
+  draft:'Guten Tag Familie Berger,\n\nIhre Gas-Brennwertheizung ist wieder zur jährlichen Wartung fällig. Passt Ihnen Mittwoch, 14.01., zwischen 8 und 10 Uhr? Antworten Sie einfach mit Ja oder einem Wunschtermin.\n\nViele Grüße\nMuster Haustechnik\n\n(+ 5 weitere Erinnerungen, gleicher Aufbau)'},
+ {id:'V-1205-018',k:'copper',type:'Mahnung',who:'Ferienwohnung Tannenhof',ch:'R-2026-0398 · 612,00 € · 52 Tage offen',min:10,
+  orig:'Kein Zahlungseingang. Freundliche Erinnerung ging am 10.11. raus.',
+  did:['Kontoauszug abgeglichen: nichts eingegangen','Mahnstufe 2 vorgeschlagen','Zahlungsfrist 14 Tage gesetzt'],
+  draft:'Guten Tag,\n\nzu unserer Rechnung R-2026-0398 vom 14.10. über 612,00 € haben wir noch keinen Zahlungseingang. Bitte überweisen Sie den Betrag bis zum 19.12.2026.\n\nFalls die Zahlung schon unterwegs ist, betrachten Sie dieses Schreiben als gegenstandslos.\n\nViele Grüße\nMuster Haustechnik'}
+];
+const Q=[['Demontage Badewanne, Entsorgung',1,'psch',380],['Bodengleiche Dusche 120 cm: Rinne, Gefälle, Abdichtung',1,'Stk',690],['Unterputz-Thermostat',1,'Stk',540],['Glas-Duschwand 120 × 200 cm',1,'Stk',980],['Wand-WC spülrandlos mit Vorwandelement',1,'Stk',860],['Monteurstunden Sanitär',24,'Std',68]];
+
+let cur=V[0].id;const done=new Map();
+
+function line(){
+ const open=V.filter(v=>!done.has(v.id));const saved=[...done.keys()].reduce((a,id)=>a+V.find(v=>v.id===id).min,0);
+ const urgent=open.filter(v=>v.k==='warm').length;
+ document.getElementById('line').innerHTML=open.length?
+  `Ihr Assistent hat <b>${V.length} Vorgänge</b> vorbereitet. ${urgent?`<b>${urgent} davon dringend.</b> `:''}Noch <b>${open.length}</b> warten auf Ihre Freigabe${saved?` · schon <b>${mins(saved)}</b> Büroarbeit gespart`:''}.`:
+  `Alles freigegeben. <b>${mins(saved)}</b> Büroarbeit gespart. Feierabend.`;
+}
+function pile(){
+ const open=V.filter(v=>!done.has(v.id)),fin=V.filter(v=>done.has(v.id));
+ const t=v=>`<button class="tick k-${done.has(v.id)?'done':v.k}${done.has(v.id)?' isdone':''}" data-id="${v.id}" aria-current="${v.id===cur}">
+  <span class="who">${esc(v.who)}</span><span class="no mono">${esc(v.type)}</span><span class="what">${esc(v.ch)}</span></button>`;
+ document.getElementById('pile').innerHTML=`<h2>Wartet auf Freigabe · ${open.length}</h2>${open.map(t).join('')||'<div class="empty">Nichts mehr offen.</div>'}${fin.length?`<h2>Erledigt · ${fin.length}</h2>${fin.map(t).join('')}`:''}`;
+}
+function quoteHtml(d){
+ const net=Q.reduce((a,r)=>a+r[1]*r[3],0);
+ return `<div class="sec"><h3>Angebotsentwurf · Mengen änderbar</h3><table class="stack"><thead><tr><th>Leistung</th><th class="n">Menge</th><th class="n">EP</th><th class="n">Gesamt</th></tr></thead><tbody>
+  ${Q.map((r,i)=>`<tr><td data-l="Leistung">${esc(r[0])}</td><td class="n" data-l="Menge"><input type="number" min="0" value="${r[1]}" data-q="${i}" ${d?'disabled':''} aria-label="Menge ${esc(r[0])}"> ${r[2]}</td><td class="n" data-l="Einzelpreis">${eur(r[3])}</td><td class="n" data-l="Gesamt">${eur(r[1]*r[3])}</td></tr>`).join('')}
+  </tbody></table><table class="total"><tr><td>Netto</td><td class="n">${eur(net)}</td></tr><tr><td>19 % MwSt.</td><td class="n">${eur(net*.19)}</td></tr><tr><td>Gesamt</td><td class="n big">${eur(net*1.19)}</td></tr></table></div>`;
+}
+function slip(){
+ const v=V.find(x=>x.id===cur),d=done.get(v.id);
+ document.getElementById('slip').innerHTML=`<div class="paper k-${d?'done':v.k}">
+  <div class="meta"><span class="tag">${esc(v.type)}</span><span class="mono">${esc(v.id)}</span><span>${esc(v.ch)}</span></div>
+  <h2>${esc(v.who)}</h2>
+  ${d?`<div class="stamp">FREIGEGEBEN<small>${d}</small></div>`:''}
+  <div class="sec"><h3>${v.quote?'Ihre Notiz':'Eingegangen'}</h3><div class="quote">${esc(v.orig)}</div></div>
+  <div class="sec"><h3>Das hat der Assistent schon erledigt</h3><ul class="did">${v.did.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
+  ${v.quote?quoteHtml(d):`<div class="sec"><h3>Entwurf · Sie können alles ändern</h3><textarea id="draft" ${d?'readonly':''}>${esc(v.draft)}</textarea></div>`}
+  <div class="foot">${d?`<span class="hint" style="margin-left:0">In der echten Version wäre das jetzt ${v.quote?'in Ihrer Handwerkersoftware':'verschickt'}.</span>`:
+   `<button class="go" id="ok">Freigeben</button><button class="ghost" id="skip">Später</button><span class="hint">Spart Ihnen ca. ${mins(v.min)}</span>`}</div></div>`;
+}
+function render(){line();pile();slip()}
+
+document.addEventListener('click',e=>{
+ const t=e.target.closest('.tick');if(t){cur=t.dataset.id;render();if(innerWidth<=820)document.getElementById('slip').scrollIntoView({behavior:'smooth',block:'start'});return}
+ if(e.target.id==='ok'){done.set(cur,'heute '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}));render();
+  const nx=V.find(v=>!done.has(v.id));if(nx)setTimeout(()=>{cur=nx.id;render()},900);return}
+ if(e.target.id==='skip'){const o=V.filter(v=>!done.has(v.id));const i=o.findIndex(v=>v.id===cur);cur=o[(i+1)%o.length].id;render()}
+});
+document.addEventListener('input',e=>{
+ if(e.target.dataset.q!==undefined){const i=+e.target.dataset.q;Q[i][1]=Math.max(0,+e.target.value||0);slip();const n=document.querySelector(`[data-q="${i}"]`);if(n)n.focus()}
+ if(e.target.id==='draft'){V.find(v=>v.id===cur).draft=e.target.value}
+});
+const h=new Date().getHours();document.getElementById('head').textContent=(h<11?'Guten Morgen':h<18?'Guten Tag':'Guten Abend')+', Herr Muster.';
+render();
+}
+</script>
+</body>
+</html>
